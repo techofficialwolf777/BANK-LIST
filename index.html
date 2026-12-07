@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Name Panel</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f3f8;
+    padding: 25px 15px;
+    color: #222;
+}
+
+.container {
+    max-width: 500px;
+    margin: auto;
+    background: white;
+    padding: 22px;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px #00000010;
+}
+
+h2 {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.input-area {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    outline: none;
+    font-size: 15px;
+}
+
+button {
+    border: none;
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+}
+
+.add-btn {
+    background: #2563eb;
+    color: white;
+}
+
+.name-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px;
+    background: #f7f8fc;
+    border: 1px solid #eee;
+    border-radius: 9px;
+    margin-bottom: 10px;
+}
+
+.name-text {
+    flex: 1;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+}
+
+.copy-btn {
+    background: #16a34a;
+    color: white;
+}
+
+.delete-btn {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.empty {
+    text-align: center;
+    color: #999;
+    padding: 20px;
+}
+
+.count {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 12px;
+}
+
+.toast {
+    position: fixed;
+    bottom: 25px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #222;
+    color: white;
+    padding: 11px 20px;
+    border-radius: 8px;
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>📒 My Name Panel</h2>
+
+    <div class="input-area">
+        <input type="text" id="nameInput"
+        placeholder="Enter name...">
+        <button class="add-btn" onclick="addName()">+ Add</button>
+    </div>
+
+    <div class="count" id="count">0 Names</div>
+
+    <div id="nameList"></div>
+
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+
+let names = JSON.parse(localStorage.getItem("myNames")) || [];
+
+function saveData() {
+    localStorage.setItem("myNames", JSON.stringify(names));
+}
+
+function addName() {
+    let input = document.getElementById("nameInput");
+    let name = input.value.trim();
+
+    if (name === "") {
+        alert("Please enter a name!");
+        return;
+    }
+
+    names.push(name);
+
+    saveData();
+    input.value = "";
+    input.focus();
+
+    showNames();
+}
+
+function copyName(index) {
+    let name = names[index];
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(name)
+            .then(() => showToast("Copied: " + name))
+            .catch(() => fallbackCopy(name));
+    } else {
+        fallbackCopy(name);
+    }
+}
+
+function fallbackCopy(text) {
+    let textarea = document.createElement("textarea");
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    try {
+        document.execCommand("copy");
+        showToast("Copied: " + text);
+    } catch {
+        showToast("Copy failed");
+    }
+
+    textarea.remove();
+}
+
+function deleteName(index) {
+    if (confirm("Delete this name?")) {
+        names.splice(index, 1);
+        saveData();
+        showNames();
+    }
+}
+
+function showToast(message) {
+    let toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.style.display = "block";
+
+    setTimeout(() => {
+        toast.style.display = "none";
+    }, 1800);
+}
+
+function showNames() {
+    let list = document.getElementById("nameList");
+    document.getElementById("count").innerText =
+        names.length + " Names";
+
+    list.innerHTML = "";
+
+    if (names.length === 0) {
+        list.innerHTML = '<div class="empty">No names added yet</div>';
+        return;
+    }
+
+    names.forEach((name, index) => {
+        let item = document.createElement("div");
+        item.className = "name-item";
+
+        let text = document.createElement("span");
+        text.className = "name-text";
+        text.textContent = name;
+
+        let actions = document.createElement("div");
+        actions.className = "actions";
+
+        let copy = document.createElement("button");
+        copy.className = "copy-btn";
+        copy.textContent = "Copy";
+        copy.onclick = () => copyName(index);
+
+        let del = document.createElement("button");
+        del.className = "delete-btn";
+        del.textContent = "Delete";
+        del.onclick = () => deleteName(index);
+
+        actions.append(copy, del);
+        item.append(text, actions);
+        list.appendChild(item);
+    });
+}
+
+document.getElementById("nameInput")
+    .addEventListener("keydown", function(e) {
+        if (e.key === "Enter") addName();
+    });
+
+showNames();
+
+</script>
+
+</body>
+</html>
