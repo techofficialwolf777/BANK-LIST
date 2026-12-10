@@ -131,134 +131,315 @@ button {
     <div class="input-area">
         <input type="text" id="nameInput"
         placeholder="Enter name...">
-        <button class="add-btn" onclick="addName()">+ Add</button>
+        <button class="add-btn" id="addBtn">+ Add</button>
     </div>
 
-    <div class="count" id="count">0 Names</div>
+    <div class="count" id="count">Loading...</div>
 
-    <div id="nameList"></div>
+    <div id="nameList">
+        <div class="empty">Loading names...</div>
+    </div>
 
 </div>
 
-<div class="toast" id="toast">Copied!</div>
+<div class="toast" id="toast"></div>
 
-<script>
+<script type="module">
 
-let names = JSON.parse(localStorage.getItem("myNames")) || [];
+// ==================================
+// FIREBASE CONFIGURATION
+// ==================================
 
-function saveData() {
-    localStorage.setItem("myNames", JSON.stringify(names));
-}
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 
-function addName() {
-    let input = document.getElementById("nameInput");
-    let name = input.value.trim();
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    deleteDoc,
+    doc,
+    onSnapshot,
+    query,
+    orderBy
+} from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
-    if (name === "") {
-        alert("Please enter a name!");
-        return;
-    }
 
-    names.push(name);
+const firebaseConfig = {
 
-    saveData();
-    input.value = "";
-    input.focus();
+    apiKey: "AIzaSyBaepgsDaJD58qLXJaQSZNinq85HHD2H7c",
+    authDomain: "bank-names-eea87.firebaseapp.com",
+    projectId: "bank-names-eea87",
+    storageBucket: "bank-names-eea87.firebasestorage.app",
+    messagingSenderId: "368351558923",
+    appId: "1:368351558923:web:3eec051d4cd28c116f760e"
+  };
 
-    showNames();
-}
 
-function copyName(index) {
-    let name = names[index];
 
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(name)
-            .then(() => showToast("Copied: " + name))
-            .catch(() => fallbackCopy(name));
-    } else {
-        fallbackCopy(name);
-    }
-}
+// ==================================
+// FIREBASE INITIALIZE
+// ==================================
 
-function fallbackCopy(text) {
-    let textarea = document.createElement("textarea");
-    textarea.value = text;
-    document.body.appendChild(textarea);
-    textarea.select();
+const app = initializeApp(firebaseConfig);
 
-    try {
-        document.execCommand("copy");
-        showToast("Copied: " + text);
-    } catch {
-        showToast("Copy failed");
-    }
+const db = getFirestore(app);
 
-    textarea.remove();
-}
 
-function deleteName(index) {
-    if (confirm("Delete this name?")) {
-        names.splice(index, 1);
-        saveData();
-        showNames();
-    }
-}
+// ==================================
+// COLLECTION NAME
+// CHANGE THIS IF NEEDED
+// ==================================
+
+const COLLECTION_NAME = "myNames";
+
+const namesCollection = collection(
+    db,
+    COLLECTION_NAME
+);
+
+
+// ==================================
+// ELEMENTS
+// ==================================
+
+const nameInput = document.getElementById("nameInput");
+
+const nameList = document.getElementById("nameList");
+
+const count = document.getElementById("count");
+
+const addBtn = document.getElementById("addBtn");
+
+let names = [];
+
+
+// ==================================
+// TOAST MESSAGE
+// ==================================
 
 function showToast(message) {
-    let toast = document.getElementById("toast");
+
+    const toast = document.getElementById("toast");
+
     toast.innerText = message;
+
     toast.style.display = "block";
 
     setTimeout(() => {
         toast.style.display = "none";
     }, 1800);
+
 }
 
-function showNames() {
-    let list = document.getElementById("nameList");
-    document.getElementById("count").innerText =
-        names.length + " Names";
 
-    list.innerHTML = "";
+// ==================================
+// ADD NAME TO FIREBASE
+// ==================================
 
-    if (names.length === 0) {
-        list.innerHTML = '<div class="empty">No names added yet</div>';
+async function addName() {
+
+    const name = nameInput.value.trim();
+
+    if (!name) {
+        alert("Please enter a name!");
         return;
     }
 
-    names.forEach((name, index) => {
-        let item = document.createElement("div");
-        item.className = "name-item";
+    addBtn.disabled = true;
 
-        let text = document.createElement("span");
-        text.className = "name-text";
-        text.textContent = name;
+    try {
 
-        let actions = document.createElement("div");
-        actions.className = "actions";
+        await addDoc(namesCollection, {
 
-        let copy = document.createElement("button");
-        copy.className = "copy-btn";
-        copy.textContent = "Copy";
-        copy.onclick = () => copyName(index);
+            name: name,
 
-        let del = document.createElement("button");
-        del.className = "delete-btn";
-        del.textContent = "Delete";
-        del.onclick = () => deleteName(index);
+            createdAt: Date.now()
 
-        actions.append(copy, del);
-        item.append(text, actions);
-        list.appendChild(item);
-    });
+        });
+
+        nameInput.value = "";
+
+        nameInput.focus();
+
+        showToast("Name added successfully!");
+
+    } catch (error) {
+
+        console.error(error);
+
+        showToast("Failed to add name!");
+
+    } finally {
+
+        addBtn.disabled = false;
+
+    }
+
 }
 
-document.getElementById("nameInput")
-    .addEventListener("keydown", function(e) {
-        if (e.key === "Enter") addName();
+
+// ==================================
+// COPY NAME
+// ==================================
+
+async function copyName(id) {
+
+    const item = names.find(n => n.id === id);
+
+    if (!item) return;
+
+    try {
+
+        await navigator.clipboard.writeText(item.name);
+
+        showToast("Copied: " + item.name);
+
+    } catch (error) {
+
+        showToast("Copy failed!");
+
+    }
+
+}
+
+
+// ==================================
+// DELETE NAME FROM FIREBASE
+// ==================================
+
+async function deleteName(id) {
+
+    if (!confirm("Delete this name?")) return;
+
+    try {
+
+        await deleteDoc(
+            doc(db, COLLECTION_NAME, id)
+        );
+
+        showToast("Name deleted!");
+
+    } catch (error) {
+
+        console.error(error);
+
+        showToast("Delete failed!");
+
+    }
+
+}
+
+
+// ==================================
+// DISPLAY NAMES
+// ==================================
+
+function showNames() {
+
+    count.innerText = names.length + " Names";
+
+    nameList.innerHTML = "";
+
+    if (names.length === 0) {
+
+        nameList.innerHTML =
+        '<div class="empty">No names added yet</div>';
+
+        return;
+
+    }
+
+    names.forEach((item) => {
+
+        const row = document.createElement("div");
+
+        row.className = "name-item";
+
+        const text = document.createElement("span");
+
+        text.className = "name-text";
+
+        text.textContent = item.name;
+
+        const actions = document.createElement("div");
+
+        actions.className = "actions";
+
+        const copy = document.createElement("button");
+
+        copy.className = "copy-btn";
+
+        copy.textContent = "Copy";
+
+        copy.onclick = () => copyName(item.id);
+
+        const del = document.createElement("button");
+
+        del.className = "delete-btn";
+
+        del.textContent = "Delete";
+
+        del.onclick = () => deleteName(item.id);
+
+        actions.append(copy, del);
+
+        row.append(text, actions);
+
+        nameList.appendChild(row);
+
     });
 
-showNames();
+}
+
+
+// ==================================
+// REALTIME FIREBASE SYNC
+// ==================================
+
+const q = query(
+    namesCollection,
+    orderBy("createdAt", "desc")
+);
+
+onSnapshot(q, (snapshot) => {
+
+    names = snapshot.docs.map(document => ({
+
+        id: document.id,
+
+        ...document.data()
+
+    }));
+
+    showNames();
+
+}, (error) => {
+
+    console.error(error);
+
+    count.innerText = "Connection error";
+
+    nameList.innerHTML =
+    '<div class="empty">Unable to load names</div>';
+
+});
+
+
+// ==================================
+// BUTTON EVENTS
+// ==================================
+
+addBtn.addEventListener("click", addName);
+
+nameInput.addEventListener("keydown", (e) => {
+
+    if (e.key === "Enter") {
+        addName();
+    }
+
+});
 
 </script>
 
